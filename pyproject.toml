@@ -1,0 +1,86 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jp_tools"
+version = "0.1.0"
+description = "Comprehensive PDF and file search utilities with Docker-based OCR capabilities."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [
+    { name = "John Paul Guzman", email = "guzmanjps@gmail.com" }
+]
+maintainers = [
+    { name = "John Paul Guzman", email = "guzmanjps@gmail.com" }
+]
+keywords = [
+    "pdf",
+    "ocr",
+    "text-extraction",
+    "ocrmypdf",
+    "nougat",
+    "docker",
+    "cli",
+    "utilities"
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Natural Language :: English",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business",
+    "Topic :: Multimedia :: Graphics :: Graphics Conversion",
+    "Topic :: Text Processing",
+    "Topic :: Utilities",
+]
+dependencies = [
+    "termcolor>=2.0",
+    "PyMuPDF>=1.24",
+    "watchdog>=3.0",
+    "requests>=2.31",
+    "pymupdf4llm>=0.1",
+    "pymupdf-layout>=1.0",
+    "tqdm>=4.66"
+]
+
+[project.urls]
+Homepage = "https://github.com/johnpaulguzman/jp_tools"
+Documentation = "https://github.com/johnpaulguzman/jp_tools/blob/main/README.md"
+Repository = "https://github.com/johnpaulguzman/jp_tools.git"
+Issues = "https://github.com/johnpaulguzman/jp_tools/issues"
+Changelog = "https://github.com/johnpaulguzman/jp_tools/blob/main/CHANGELOG.md"
+
+[project.scripts]
+jpt = "jp_tools.cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.0",
+    "pytest-mock>=3.15",
+    "pytest-cov>=7.1",
+    "black>=24.0",
+]
+
+[tool.black]
+line-length = 100
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "--cov=jp_tools --cov-report=term-missing --cov-fail-under=90"
+testpaths = ["tests"]

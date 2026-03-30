@@ -1,0 +1,26 @@
+# This is a CODEOWNERS file to define who owns different parts of the repository
+
+# See https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Global owner
+
+- @johnpaulguzman
+
+# Infrastructure and Docker
+
+src/jp_tools/infra/ @johnpaulguzman
+src/jp_tools/core/ @johnpaulguzman
+
+# Adapters (can have specific maintainers)
+
+src/jp_tools/adapters/ocrmypdf* @johnpaulguzman
+src/jp_tools/adapters/nougat* @johnpaulguzman
+src/jp_tools/adapters/pymuocr\* @johnpaulguzman
+
+# Tests
+
+tests/ @johnpaulguzman
+
+# Configuration
+
+pyproject.toml @johnpaulguzman

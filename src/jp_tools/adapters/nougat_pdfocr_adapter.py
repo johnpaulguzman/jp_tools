@@ -58,9 +58,10 @@ class NougatPDFOCRAdapter(PDFOCRPort):
 
         logger.debug(f"Sending request to {url}")
         try:
-            with open(input_path, "rb") as f:
-                files = {"file": (input_path.name, f, "application/pdf")}
-                resp = requests.post(url, files=files)
+            with self._docker.tail_logs():
+                with open(input_path, "rb") as f:
+                    files = {"file": (input_path.name, f, "application/pdf")}
+                    resp = requests.post(url, files=files)
             resp.raise_for_status()
         except requests.exceptions.RequestException as e:
             logger.error(f"Failed to connect to Nougat service at {url}: {e}")

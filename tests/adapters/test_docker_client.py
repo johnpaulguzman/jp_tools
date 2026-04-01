@@ -144,7 +144,7 @@ def test_start_runs_new_container_when_missing(monkeypatch, caplog):
             "image:latest",
         ],
     ]
-    assert "No existing container 'nougat-container'." in caplog.text
+    assert "No existing container 'nougat-container', creating now..." in caplog.text
     assert "Started new container 'nougat-container' (image: image:latest)" in caplog.text
 
 
@@ -167,7 +167,7 @@ def test_start_reports_create_failure(monkeypatch, caplog):
         DockerClient(container="nougat-container", image="image:latest").start()
 
     assert len(calls) == 2
-    assert "Failed to start or run nougat-container: boom" in caplog.text
+    assert "Failed to start or run 'nougat-container': boom" in caplog.text
 
 
 def test_start_reports_existing_start_failure_without_run(monkeypatch, caplog):
@@ -211,4 +211,76 @@ def test_stop_reports_failure(monkeypatch, caplog):
     with pytest.raises(RuntimeError, match="Failed to stop container"):
         DockerClient(container="nougat-container", image="image:latest").stop()
 
-    assert "Failed to stop nougat-container: not running" in caplog.text
+    assert "Failed to stop 'nougat-container': not running" in caplog.text
+
+
+def test_tail_logs_streams_container_logs(monkeypatch, caplog):
+    terminated = []
+
+    class _FakePopen:
+        def __init__(self, command, stdout=None, stderr=None):
+            self.stdout = [b"log line one\n", b"log line two\n"]
+
+        def terminate(self):
+            terminated.append(True)
+
+    monkeypatch.setattr(docker_client_module.subprocess, "Popen", _FakePopen)
+
+    with DockerClient(container="my-container", image="image:latest").tail_logs():
+        pass
+
+    assert "[my-container] log line one" in caplog.text
+    assert "[my-container] log line two" in caplog.text
+    assert terminated  # terminate() was called
+
+
+def test_tail_logs_splits_carriage_return_frames(monkeypatch, caplog):
+    """Each \\r-separated tqdm frame must appear as its own log entry."""
+
+    class _FakePopen:
+        def __init__(self, command, stdout=None, stderr=None):
+            # Simulate tqdm delivering all frames as one \n-terminated chunk.
+            self.stdout = [b"\r 50%|#####     | 5/10\r100%|##########| 10/10\n"]
+
+        def terminate(self):
+            pass
+
+    monkeypatch.setattr(docker_client_module.subprocess, "Popen", _FakePopen)
+
+    with DockerClient(container="my-container", image="image:latest").tail_logs():
+        pass
+
+    assert "[my-container] 50%|#####     | 5/10" in caplog.text
+    assert "[my-container] 100%|##########| 10/10" in caplog.text
+
+
+def test_tail_logs_uses_tail_zero_flag(monkeypatch):
+    captured = {}
+
+    class _FakePopen:
+        def __init__(self, command, stdout=None, stderr=None):
+            captured["command"] = command
+            self.stdout = []
+
+        def terminate(self):
+            pass
+
+    monkeypatch.setattr(docker_client_module.subprocess, "Popen", _FakePopen)
+
+    with DockerClient(container="my-container", image="image:latest").tail_logs():
+        pass
+
+    assert captured["command"] == ["docker", "logs", "-f", "--tail", "0", "my-container"]
+
+
+def test_tail_logs_handles_popen_failure(monkeypatch, caplog):
+    def fake_popen(command, stdout=None, stderr=None):
+        raise FileNotFoundError(2, "No such file or directory", "docker")
+
+    monkeypatch.setattr(docker_client_module.subprocess, "Popen", fake_popen)
+
+    # Should not raise — logs the error and yields normally
+    with DockerClient(container="my-container", image="image:latest").tail_logs():
+        pass
+
+    assert "Error starting log tail for 'my-container'" in caplog.text

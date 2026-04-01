@@ -1,11 +1,13 @@
 """Lightweight Docker configuration holder."""
 
-from jp_tools.infra.logging_config import get_logger
-
 import subprocess
 import threading
+from contextlib import contextmanager
+
+from jp_tools.infra.logging_config import get_logger
 
 logger = get_logger(__name__)
+_THREAD_JOIN_TIMEOUT = 2  # seconds to wait for a log-streaming thread to finish
 
 
 class DockerClient:
@@ -41,26 +43,64 @@ class DockerClient:
         message = result.stderr.decode(errors="replace").strip()
         return message or "unknown error"
 
-    def _start_stderr_log_thread(self, stderr_stream) -> threading.Thread:
+    def _start_stderr_log_thread(self, stderr_stream) -> threading.Thread | None:
         """Start a daemon thread that streams stderr to logs."""
+        if stderr_stream is None:
+            return None
 
         def stream_logs() -> None:
-            if stderr_stream is None:
-                return
             for line in stderr_stream:
-                logger.info(f"[docker] {line.decode(errors='replace').rstrip()}")
+                logger.info(f"[{self.container}] {line.decode(errors='replace').rstrip()}")
 
         log_thread = threading.Thread(target=stream_logs, daemon=True)
         log_thread.start()
         return log_thread
 
+    @contextmanager
+    def tail_logs(self):
+        """Context manager for tailing container logs.
+
+        Usage:
+            with docker_client.tail_logs():
+                # perform operations here
+                pass
+
+        Automatically starts tailing logs on entry and stops on exit.
+        """
+        try:
+            process = subprocess.Popen(
+                ["docker", "logs", "-f", "--tail", "0", self.container],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+        except Exception as e:
+            logger.error(f"Error starting log tail for '{self.container}': {e}")
+            yield
+            return
+
+        def stream_logs() -> None:
+            for raw_line in process.stdout:
+                # tqdm uses \r to overwrite progress in-place
+                for segment in raw_line.split(b"\r"):
+                    text = segment.decode(errors="replace").strip()
+                    if text:
+                        logger.info(f"[{self.container}] {text}")
+
+        thread = threading.Thread(target=stream_logs, daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            process.terminate()
+            thread.join(timeout=_THREAD_JOIN_TIMEOUT)
+
     def start(
         self,
         *,
-        ports: list[str] = None,
-        gpus: str = None,
-        extra_args: list[str] = None,
-        command: list[str] = None,
+        ports: list[str] | None = None,
+        gpus: str | None = None,
+        extra_args: list[str] | None = None,
+        command: list[str] | None = None,
     ):
         """Start a persistent long-lived container.
 
@@ -99,8 +139,7 @@ class DockerClient:
             )
 
         # Container does not exist, create it
-        logger.info(f"No existing container '{self.container}'.")
-        logger.info(f"Creating container '{self.container}'...")
+        logger.info(f"No existing container '{self.container}', creating now...")
         args = ["docker", "run", "-d", "--name", self.container]
         for port in ports or []:
             args.extend(["-p", port])
@@ -114,7 +153,7 @@ class DockerClient:
 
         if result.returncode != 0:
             stderr_msg = self._stderr_message(result)
-            logger.error(f"Failed to start or run {self.container}: {stderr_msg}")
+            logger.error(f"Failed to start or run '{self.container}': {stderr_msg}")
             raise RuntimeError(f"Failed to start or run container '{self.container}': {stderr_msg}")
         logger.info(f"Started new container '{self.container}' (image: {self.image})")
         return result
@@ -123,8 +162,8 @@ class DockerClient:
         self,
         *,
         interactive: bool = False,
-        extra_args: list[str] = None,
-        command: list[str] = None,
+        extra_args: list[str] | None = None,
+        command: list[str] | None = None,
         stdin=None,
         stdout=None,
     ):
@@ -165,7 +204,8 @@ class DockerClient:
             log_thread = self._start_stderr_log_thread(process.stderr)
 
             return_code = process.wait()
-            log_thread.join(timeout=1)
+            if log_thread is not None:
+                log_thread.join(timeout=_THREAD_JOIN_TIMEOUT)
 
             if return_code != 0:
                 raise RuntimeError(f"Docker command failed with exit code {return_code}")
@@ -200,7 +240,7 @@ class DockerClient:
 
         if result.returncode != 0:
             stderr_msg = self._stderr_message(result)
-            logger.error(f"Failed to stop {self.container}: {stderr_msg}")
+            logger.error(f"Failed to stop '{self.container}': {stderr_msg}")
             raise RuntimeError(f"Failed to stop container '{self.container}': {stderr_msg}")
 
         logger.info(f"Stopped container '{self.container}' (image: {self.image})")

@@ -8,16 +8,25 @@ class TextFileScanner(FileScanner):
 
     SUPPORTED_EXTENSIONS = frozenset(
         (
+            ".bib",
             ".csv",
             ".htm",
             ".html",
+            ".ini",
+            ".ipynb",
             ".json",
             ".log",
             ".md",
+            ".org",
             ".py",
             ".rst",
+            ".rtf",
+            ".sql",
             ".tex",
+            ".toml",
+            ".tsv",
             ".txt",
+            ".xml",
             ".yaml",
             ".yml",
         )

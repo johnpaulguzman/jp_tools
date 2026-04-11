@@ -78,16 +78,10 @@ Supported modes: Normal, Lighten, Darken, ColorDodge, ColorBurn, Overlay, SoftLi
 
 #### Search Files with Regex
 
-Search all PDFs for "TODO":
+Search all files:
 
 ```bash
-jpt search ".*\.pdf$" "TODO:"
-```
-
-Search nested directories with annotations:
-
-```bash
-jpt search "^./notes/.*\.txt$" "completed" --annotation
+jpt search "." "[Rr]eali[sz]ed niche"
 ```
 
 The search command streams results as they're found, supporting full regex patterns.

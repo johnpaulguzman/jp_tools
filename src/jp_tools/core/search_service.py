@@ -7,7 +7,7 @@ from termcolor import colored
 import os
 import re
 import shutil
-from typing import Optional, Dict, Generator, Tuple, Any
+from typing import Optional, Dict, Generator, Any, List, Union, Pattern, Match
 
 logger = get_logger(__name__)
 
@@ -33,59 +33,72 @@ class SearchService:
             self._realtime_display("Searching in file: " + file_path)
 
             file_header_displayed = False
-            for line_header, text, match in self._iter_matches(
+            for line_header, text, matches in self._iter_matches(
                 file_path,
                 search_regex,
                 scanner_kind=scanner_kind,
             ):
                 if not file_header_displayed:
-                    self._print_file_match_header(file_path, file_match)
+                    colored_file = self._color_match(file_path, file_match, color="green", on_color="on_black")
+                    header_text = f"Match in file: {colored_file}"
+                    print(self._format_header(header_text, "=", "="))
                     file_header_displayed = True
                     matches_found += 1
 
-                self._print_match_line(line_header, text, match)
-        # Clear terminal after search
+                self._print_match_header(line_header, text, matches)
+
         print(f"\r{' ' * self.TERMINAL_SIZE}\r", end="", flush=True)
         logger.info(f"Search complete. Found {matches_found} matching files.")
 
     def _get_visual_length(self, text: str) -> int:
-        """Get the visual length of text, accounting for ANSI color codes."""
+        """Get visual length accounting for ANSI color codes."""
         ansi_escape = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
         return len(ansi_escape.sub("", text))
 
-    def _format_centered_header(self, text: str, visual_length: Optional[int] = None) -> str:
-        """Format text centered between equal signs using full terminal width."""
-        if visual_length is None:
-            visual_length = self._get_visual_length(text)
+    def _format_header(self, header: str, left_delimiter: str = "=", right_delimiter: str = "=") -> str:
+        """Format header with left and right delimiters, spaces, filling full terminal width."""
+        total_width = self.TERMINAL_SIZE
+        # Account for spaces around the header: " header "
+        max_header_width = total_width - 2
+        
+        if len(header) > max_header_width:
+            header = header[:max_header_width]
+        
+        # Calculate padding for delimiters on each side (excluding the spaces)
+        delimiter_space = total_width - len(header) - 2
+        left_pad = delimiter_space // 2
+        right_pad = delimiter_space - left_pad
+        
+        return left_delimiter * left_pad + " " + header + " " + right_delimiter * right_pad
 
-        total_padding = self.TERMINAL_SIZE - visual_length - 2
-        left_padding = total_padding // 2
-        right_padding = total_padding - left_padding
+    def _print_match_header(self, header_text: str, content: str, matches: List[Match]) -> None:
+        """Print a match with header and colored content."""
+        colored_header = colored(header_text, color="green", on_color="on_black")
+        print(self._format_header(colored_header, ">", "<"))
+        print(self._color_match(content, matches, color="yellow", on_color="on_black"))
+        print()
 
-        return f"{'=' * left_padding} {text} {'=' * right_padding}"
-
-    def _print_file_match_header(self, file_path: str, file_match) -> None:
-        colored_file = self._color_match(file_path, file_match, color="green", on_color="on_black")
-        header_text = f"Match in file: {colored_file}"
-        visual_length = self._get_visual_length(header_text)
-
-        print("=" * self.TERMINAL_SIZE)
-        print(self._format_centered_header(header_text, visual_length))
-        print("=" * self.TERMINAL_SIZE)
-
-    def _print_match_line(self, line_header: str, text: str, match) -> None:
-        colored_header = colored(line_header, color="green", on_color="on_black")
-        print(self._format_centered_header(colored_header))
-        print(self._color_match(text, match, color="yellow", on_color="on_black"))
-        print()  # Extra newline for better separation between matches
-
-    def _color_match(self, text: str, match, **kwargs) -> str:
-        start, end = match.span()
-        colored_text = text[:start] + colored(text[start:end], **kwargs) + text[end:]
-        return colored_text
+    def _color_match(self, text: str, matches: Union[Match, List[Match]], **kwargs) -> str:
+        """Color matches in text."""
+        if not matches:
+            return text
+        
+        matches = [matches] if not isinstance(matches, list) else matches
+        sorted_matches = sorted(matches, key=lambda m: m.span()[0])
+        
+        result = []
+        last_end = 0
+        for match in sorted_matches:
+            start, end = match.span()
+            result.append(text[last_end:start])
+            result.append(colored(text[start:end], **kwargs))
+            last_end = end
+        result.append(text[last_end:])
+        
+        return ''.join(result)
 
     def _realtime_display(self, text: str) -> None:
-        """Display text in real-time, truncating if needed to fit terminal width."""
+        """Display text in real-time, truncating if needed."""
         if len(text) <= self.TERMINAL_SIZE:
             padded_text = f"{text:<{self.TERMINAL_SIZE}}"
         else:
@@ -113,17 +126,21 @@ class SearchService:
             return "text"
         return None
 
-    def _iter_matches(self, input_file: str, regex, *, scanner_kind: Optional[str] = None):
+    def _iter_matches(self, input_file: str, regex: Pattern, *, scanner_kind: Optional[str] = None) -> Generator[tuple[str, str, List[Match]], None, None]:
+        """Yield tuples of (header, text, matches) grouped by line/page."""
         scanner_kind = scanner_kind or self._scanner_kind(input_file)
         if scanner_kind == "text":
             for line_number, text in self._text_scanner.iter_text(input_file):
-                for match in regex.finditer(text):
-                    yield f"L.{line_number}", text, match
+                matches = list(regex.finditer(text))
+                if matches:
+                    yield f"L.{line_number}", text, matches
 
         elif scanner_kind == "pdf":
             for page_number, text in self._pdf_scanner.iter_text(input_file):
-                for match in regex.finditer(text):
-                    yield f"P.{page_number}", text, match
+                matches = list(regex.finditer(text))
+                if matches:
+                    yield f"P.{page_number}", text, matches
             for page_number, text in self._pdf_scanner.iter_annotation(input_file):
-                for match in regex.finditer(text):
-                    yield f"A.{page_number}", text, match
+                matches = list(regex.finditer(text))
+                if matches:
+                    yield f"A.{page_number}", text, matches

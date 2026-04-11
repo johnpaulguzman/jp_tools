@@ -62,12 +62,16 @@ def test_iter_matches_returns_all_matches_per_page():
             yield 1, "foo bar foo"
 
     service = _make_service(MultiMatchScanner())
-    matches = list(service._iter_matches("file.pdf", re.compile("foo")))
+    result = list(service._iter_matches("file.pdf", re.compile("foo")))
 
-    assert len(matches) == 2
-    assert matches[0][2].span() == (0, 3)
-    assert matches[1][2].span() == (8, 11)
-
+    # Multiple matches on same page are grouped together
+    assert len(result) == 1
+    header, text, match_list = result[0]
+    assert header == "P.1"
+    assert text == "foo bar foo"
+    assert len(match_list) == 2
+    assert match_list[0].span() == (0, 3)
+    assert match_list[1].span() == (8, 11)
 
 def test_color_match_highlights_substring():
     service = _make_service(DummyPDFScannerPort())
@@ -204,3 +208,45 @@ def test_display_matches_skips_unsupported_files(monkeypatch, capsys):
     out = capsys.readouterr().out
 
     assert "Match in file" not in out
+
+
+def test_format_header_page():
+    service = _make_service(DummyPDFScannerPort())
+    service.TERMINAL_SIZE = 40
+
+    header = "L.1"
+    formatted = service._format_header(header, ">", "<")
+
+    assert len(formatted) == 40
+    assert ">" in formatted
+    assert "<" in formatted
+    assert "L.1" in formatted
+    assert formatted[0] == ">"
+    assert formatted[-1] == "<"
+
+
+def test_format_header_file():
+    service = _make_service(DummyPDFScannerPort())
+    service.TERMINAL_SIZE = 40
+
+    header = "Match in file: doc.pdf"
+    formatted = service._format_header(header, "=", "=")
+
+    assert len(formatted) == 40
+    assert "=" in formatted
+    assert "doc.pdf" in formatted
+    assert formatted[0] == "="
+    assert formatted[-1] == "="
+
+
+def test_format_header_long_header():
+    service = _make_service(DummyPDFScannerPort())
+    service.TERMINAL_SIZE = 50
+
+    long_header = "Match in file: somefile.pdf"
+    formatted = service._format_header(long_header, ">", "<")
+
+    assert len(formatted) == 50
+    assert ">" in formatted
+    assert "<" in formatted
+    assert "somefile.pdf" in formatted

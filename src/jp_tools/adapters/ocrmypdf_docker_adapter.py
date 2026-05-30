@@ -64,9 +64,8 @@ class OCRmyPDFDockerAdapter(OCRmyPDFPort):
         # Build arguments: defaults + extras
         args = list(self.DEFAULT_ARGS) if use_defaults else []
 
-        # Filter out conflicting defaults if overridden by user args
+        # Remove --force-ocr if user specifies --mode, as they conflict
         if extra_args and "--mode" in extra_args:
-            # Remove --force-ocr if user specifies --mode, as they conflict
             args = [arg for arg in args if arg != "--force-ocr"]
 
         args.extend(extra_args or [])
@@ -100,14 +99,10 @@ class OCRmyPDFDockerAdapter(OCRmyPDFPort):
 
     def _run_ocr_in_docker(
         self, input_path: pathlib.Path, temp_path: pathlib.Path, args: List[str]
-    ) -> int:
-        """Run OCRmyPDF in Docker with piped stdin/stdout.
-
-        Uses stdin/stdout pipes instead of volume mounts for better isolation.
-        """
+    ) -> None:
+        """Run OCRmyPDF in Docker with piped stdin/stdout."""
         logger.info("Launching Docker container for OCRmyPDF...")
 
-        # Build OCRmyPDF command arguments (stdin -> stdout: - -> -)
         command = list(args)
         command.extend(["-", "-"])
 
@@ -116,15 +111,13 @@ class OCRmyPDFDockerAdapter(OCRmyPDFPort):
 
         try:
             with open(input_path, "rb") as stdin_file, open(temp_path, "wb") as stdout_file:
-                result = self._docker.run(
+                self._docker.run(
                     interactive=True,
                     command=command,
                     stdin=stdin_file,
                     stdout=stdout_file,
                 )
-
             logger.info("✓ OCRmyPDF complete")
-            return result.returncode
         except RuntimeError as e:
             raise RuntimeError(f"OCRmyPDF failed: {e}")
         except Exception as e:

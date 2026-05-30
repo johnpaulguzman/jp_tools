@@ -1,0 +1,5 @@
+#!/bin/sh
+echo "[pre-commit] Running black..."
+python -m black src/jp_tools tests
+git add -u src/jp_tools tests
+echo "[pre-commit] black done."

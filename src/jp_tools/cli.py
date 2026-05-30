@@ -5,7 +5,7 @@ import logging
 import sys
 
 from jp_tools import jp_tools
-from jp_tools.infra.logging_config import get_logger
+from jp_tools.infra.logging_config import get_logger, set_log_level
 
 logger = get_logger(__name__)
 
@@ -14,12 +14,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="jp_tools: PDF annotation and file-search utilities"
     )
+    parser.add_argument(
+        "-v", "--verbose", action="store_true", help="Enable verbose (debug) logging"
+    )
+    parser.add_argument("--version", action="version", version="%(prog)s 0.1.0")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # jpt obm: overwrite blendmode
-    obm_parser = subparsers.add_parser(
-        "obm", help="Overwrite PDF annotation blend mode"
-    )
+    obm_parser = subparsers.add_parser("obm", help="Overwrite PDF annotation blend mode")
     obm_parser.add_argument("input_file", help="Path to PDF file")
     obm_parser.add_argument(
         "blend_mode", default="Darken", nargs="?", help="Blend mode (default: Darken)"
@@ -31,9 +33,7 @@ def main() -> None:
     )
 
     # jpt search: display_matches
-    search_parser = subparsers.add_parser(
-        "search", help="Search files for a regex pattern"
-    )
+    search_parser = subparsers.add_parser("search", help="Search files for a regex pattern")
     search_parser.add_argument("file_pattern", help="Regex to select files")
     search_parser.add_argument("pattern", help="Regex to search inside files")
 
@@ -52,16 +52,10 @@ def main() -> None:
     nougatocr_parser = subparsers.add_parser(
         "nougatocr", help="Nougat OCR operations (container-based)"
     )
-    nougatocr_subparsers = nougatocr_parser.add_subparsers(
-        dest="nougatocr_cmd", required=True
-    )
+    nougatocr_subparsers = nougatocr_parser.add_subparsers(dest="nougatocr_cmd", required=True)
 
-    nougatocr_up_parser = nougatocr_subparsers.add_parser(
-        "up", help="Start Nougat OCR backend"
-    )
-    nougatocr_down_parser = nougatocr_subparsers.add_parser(
-        "down", help="Stop Nougat OCR backend"
-    )
+    nougatocr_subparsers.add_parser("up", help="Start Nougat OCR backend")
+    nougatocr_subparsers.add_parser("down", help="Stop Nougat OCR backend")
     nougatocr_md_parser = nougatocr_subparsers.add_parser(
         "md", help="Convert PDF to markdown using Nougat OCR"
     )
@@ -71,12 +65,8 @@ def main() -> None:
     )
 
     # jpt pymuocr up/down/md
-    pymuocr_parser = subparsers.add_parser(
-        "pymuocr", help="PyMuPDF OCR operations (no container)"
-    )
-    pymuocr_subparsers = pymuocr_parser.add_subparsers(
-        dest="pymuocr_cmd", required=True
-    )
+    pymuocr_parser = subparsers.add_parser("pymuocr", help="PyMuPDF OCR operations (no container)")
+    pymuocr_subparsers = pymuocr_parser.add_subparsers(dest="pymuocr_cmd", required=True)
 
     pymuocr_subparsers.add_parser("up", help="Initialize PyMuOCR backend")
     pymuocr_subparsers.add_parser("down", help="Shutdown PyMuOCR backend")
@@ -88,7 +78,13 @@ def main() -> None:
         "--pages", type=str, default=None, help="Page range in format start-stop"
     )
 
+    # jpt check-gpu
+    subparsers.add_parser("check-gpu", help="Check Docker and NVIDIA GPU availability")
+
     args, extra_args = parser.parse_known_args()
+
+    if args.verbose:
+        set_log_level(logging.DEBUG)
 
     if args.command != "ocrmypdf" and extra_args:
         parser.error(f"unrecognized arguments: {' '.join(extra_args)}")
@@ -125,6 +121,10 @@ def main() -> None:
             jp_tools.pymuocr_to_markdown(args.input_file, pages=args.pages)
         else:
             pymuocr_parser.print_help()
+            sys.exit(1)
+    elif args.command == "check-gpu":
+        ok = jp_tools.run_gpu_check()
+        if not ok:
             sys.exit(1)
     else:
         parser.print_help()

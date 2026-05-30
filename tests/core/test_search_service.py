@@ -73,6 +73,7 @@ def test_iter_matches_returns_all_matches_per_page():
     assert match_list[0].span() == (0, 3)
     assert match_list[1].span() == (8, 11)
 
+
 def test_color_match_highlights_substring():
     service = _make_service(DummyPDFScannerPort())
     text = "hello world"

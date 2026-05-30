@@ -16,14 +16,7 @@ class NougatPDFOCRAdapter(PDFOCRPort):
 
     @staticmethod
     def postprocess(markdown_text: str) -> str:
-        """Convert escaped math delimiters to markdown math syntax.
-
-        Args:
-            markdown_text: Raw markdown text from Nougat OCR
-
-        Returns:
-            Markdown with converted math delimiters
-        """
+        """Convert escaped math delimiters to markdown math syntax."""
         return (
             markdown_text.replace("\\[", "$$")
             .replace("\\]", "$$")
@@ -61,13 +54,20 @@ class NougatPDFOCRAdapter(PDFOCRPort):
             with self._docker.tail_logs():
                 with open(input_path, "rb") as f:
                     files = {"file": (input_path.name, f, "application/pdf")}
+                    # No timeout: Nougat GPU inference can take hours for large documents.
                     resp = requests.post(url, files=files)
             resp.raise_for_status()
         except requests.exceptions.RequestException as e:
             logger.error(f"Failed to connect to Nougat service at {url}: {e}")
             raise RuntimeError(f"Nougat OCR service unavailable: {e}") from e
 
-        out_text = resp.json()
+        try:
+            out_text = resp.json()
+        except requests.exceptions.JSONDecodeError as e:
+            raise RuntimeError(
+                f"Nougat service returned non-JSON response: {resp.text[:200]!r}"
+            ) from e
+
         out_text = self.postprocess(out_text)
         output_path = input_path.with_suffix(".md")
         output_path.write_text(out_text, encoding="utf-8")

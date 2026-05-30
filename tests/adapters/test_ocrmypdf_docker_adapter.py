@@ -169,9 +169,7 @@ def test_adapter_initializes_docker_client_with_image(monkeypatch):
     clients = []
 
     def mock_docker_client(image, container):
-        client = type(
-            "MockDockerClient", (), {"image": image, "container": container}
-        )()
+        client = type("MockDockerClient", (), {"image": image, "container": container})()
         clients.append(client)
         return client
 

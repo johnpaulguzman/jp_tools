@@ -14,6 +14,7 @@ from jp_tools.core.blendmode_service import BlendModeService
 from jp_tools.core.ocrmypdf_service import OCRmyPDFService
 from jp_tools.core.pdfocr_service import PDFOCRService
 from jp_tools.core.search_service import SearchService
+from jp_tools.infra.gpu_check import run_gpu_check
 
 # Instantiate adapters
 _blendmode_adapter = FitzBlendModeAdapter()

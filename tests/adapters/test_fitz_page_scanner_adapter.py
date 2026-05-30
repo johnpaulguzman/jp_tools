@@ -7,6 +7,11 @@ class _FakeAnnot:
         self.info = {"content": content}
 
 
+class _FakeAnnotMissingContent:
+    def __init__(self):
+        self.info = {}
+
+
 class _FakePage:
     def __init__(self, number, text, annots):
         self.number = number
@@ -60,3 +65,13 @@ def test_iter_annotation_skips_pages_without_annots(monkeypatch):
     annots = list(adapter.iter_annotation("./x/../demo.pdf"))
 
     assert annots == [(2, "b1")]
+
+
+def test_iter_annotation_with_missing_content_key(monkeypatch):
+    pages = [_FakePage(0, "page zero", [_FakeAnnotMissingContent()])]
+    monkeypatch.setattr(scanner_module.fitz, "open", lambda _path: _FakeDoc(pages))
+
+    adapter = FitzPageScannerAdapter()
+    annots = list(adapter.iter_annotation("demo.pdf"))
+
+    assert annots == [(1, "")]

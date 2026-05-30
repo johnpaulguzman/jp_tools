@@ -39,7 +39,9 @@ class SearchService:
                 scanner_kind=scanner_kind,
             ):
                 if not file_header_displayed:
-                    colored_file = self._color_match(file_path, file_match, color="green", on_color="on_black")
+                    colored_file = self._color_match(
+                        file_path, file_match, color="green", on_color="on_black"
+                    )
                     header_text = f"Match in file: {colored_file}"
                     print(self._format_header(header_text, "=", "="))
                     file_header_displayed = True
@@ -55,20 +57,22 @@ class SearchService:
         ansi_escape = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
         return len(ansi_escape.sub("", text))
 
-    def _format_header(self, header: str, left_delimiter: str = "=", right_delimiter: str = "=") -> str:
+    def _format_header(
+        self, header: str, left_delimiter: str = "=", right_delimiter: str = "="
+    ) -> str:
         """Format header with left and right delimiters, spaces, filling full terminal width."""
         total_width = self.TERMINAL_SIZE
         # Account for spaces around the header: " header "
         max_header_width = total_width - 2
-        
+
         if len(header) > max_header_width:
             header = header[:max_header_width]
-        
+
         # Calculate padding for delimiters on each side (excluding the spaces)
         delimiter_space = total_width - len(header) - 2
         left_pad = delimiter_space // 2
         right_pad = delimiter_space - left_pad
-        
+
         return left_delimiter * left_pad + " " + header + " " + right_delimiter * right_pad
 
     def _print_match_header(self, header_text: str, content: str, matches: List[Match]) -> None:
@@ -82,10 +86,10 @@ class SearchService:
         """Color matches in text."""
         if not matches:
             return text
-        
+
         matches = [matches] if not isinstance(matches, list) else matches
         sorted_matches = sorted(matches, key=lambda m: m.span()[0])
-        
+
         result = []
         last_end = 0
         for match in sorted_matches:
@@ -94,8 +98,8 @@ class SearchService:
             result.append(colored(text[start:end], **kwargs))
             last_end = end
         result.append(text[last_end:])
-        
-        return ''.join(result)
+
+        return "".join(result)
 
     def _realtime_display(self, text: str) -> None:
         """Display text in real-time, truncating if needed."""
@@ -126,7 +130,9 @@ class SearchService:
             return "text"
         return None
 
-    def _iter_matches(self, input_file: str, regex: Pattern, *, scanner_kind: Optional[str] = None) -> Generator[tuple[str, str, List[Match]], None, None]:
+    def _iter_matches(
+        self, input_file: str, regex: Pattern, *, scanner_kind: Optional[str] = None
+    ) -> Generator[tuple[str, str, List[Match]], None, None]:
         """Yield tuples of (header, text, matches) grouped by line/page."""
         scanner_kind = scanner_kind or self._scanner_kind(input_file)
         if scanner_kind == "text":

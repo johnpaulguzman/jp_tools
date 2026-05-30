@@ -1,4 +1,5 @@
 import argparse
+import logging
 import sys
 
 import pytest
@@ -167,7 +168,11 @@ def test_cli_nougatocr_invalid_subcommand_exits(monkeypatch):
     def fake_parse_known_args(self):
         return (
             argparse.Namespace(
-                command="nougatocr", nougatocr_cmd="bad", input_file="x", pages=None
+                command="nougatocr",
+                nougatocr_cmd="bad",
+                input_file="x",
+                pages=None,
+                verbose=False,
             ),
             [],
         )
@@ -179,8 +184,48 @@ def test_cli_nougatocr_invalid_subcommand_exits(monkeypatch):
 
 def test_cli_unknown_command_exits(monkeypatch):
     def fake_parse_known_args(self):
-        return (argparse.Namespace(command="unknown"), [])
+        return (argparse.Namespace(command="unknown", verbose=False), [])
 
     monkeypatch.setattr(cli.argparse.ArgumentParser, "parse_known_args", fake_parse_known_args)
     with pytest.raises(SystemExit):
         cli.main()
+
+
+def test_cli_verbose_flag_enables_debug_logging(monkeypatch):
+    level_calls = []
+    # cli.py imports set_log_level directly into its namespace, so patch there
+    monkeypatch.setattr(cli, "set_log_level", lambda level: level_calls.append(level))
+    monkeypatch.setattr(cli.jp_tools, "overwrite_blendmode", lambda _f, _b: None)
+    monkeypatch.setattr(sys, "argv", ["jpt", "--verbose", "obm", "doc.pdf"])
+
+    cli.main()
+
+    assert logging.DEBUG in level_calls
+
+
+def test_cli_version_exits_cleanly(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["jpt", "--version"])
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main()
+    assert exc_info.value.code == 0
+
+
+def test_cli_check_gpu_dispatch(monkeypatch):
+    called = {}
+    monkeypatch.setattr(
+        cli.jp_tools, "run_gpu_check", lambda: called.__setitem__("called", True) or True
+    )
+    monkeypatch.setattr(sys, "argv", ["jpt", "check-gpu"])
+
+    cli.main()
+
+    assert called.get("called") is True
+
+
+def test_cli_check_gpu_exits_nonzero_on_failure(monkeypatch):
+    monkeypatch.setattr(cli.jp_tools, "run_gpu_check", lambda: False)
+    monkeypatch.setattr(sys, "argv", ["jpt", "check-gpu"])
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main()
+    assert exc_info.value.code == 1

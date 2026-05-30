@@ -1,41 +1,35 @@
 # jp_tools
 
-> Comprehensive PDF and file search utilities with Docker-based OCR capabilities.
+> PDF and file search utilities with Docker-based OCR capabilities.
 
-JP Tools provides a command-line suite of utilities for PDF manipulation, text extraction, and searching. It supports multiple OCR backends (OCRmyPDF, Nougat, PyMuOCR) and includes features for modifying PDF annotations and performing intelligent file searches.
+JP Tools provides a command-line suite of utilities for PDF manipulation, text extraction, and searching. It supports multiple OCR backends (OCRmyPDF, Nougat, PyMuOCR) and includes features for modifying PDF annotations and performing file searches.
 
-![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-blue)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-71%20passing-brightgreen)](tests/)
-[![Coverage](https://img.shields.io/badge/Coverage-92%25-brightgreen)](#testing)
 
 ## Features
 
-- 📄 **PDF Annotation Management** - Overwrite or modify blend modes in PDF annotations with optional file watching
-- 🔍 **Intelligent File Search** - Search files by pattern with full regex support, including annotation-based searching
-- 🧠 **Multiple OCR Backends**
-  - OCRmyPDF with Docker (optimized for accuracy)
-  - Nougat OCR (extracts to markdown)
+- **PDF Annotation Management** — Overwrite blend modes in PDF annotations with optional file watching
+- **File Search** — Regex search across PDF text, annotations, and text files
+- **Multiple OCR Backends**
+  - OCRmyPDF via Docker (accuracy-first defaults)
+  - Nougat OCR (GPU-accelerated markdown extraction)
   - PyMuOCR (no Docker required)
-- ⚡ **Real-time Progress** - Stream OCR operations as they happen
-- 🐳 **Docker Integration** - Automatic container management and cleanup
+- **Docker Integration** — Automatic container management and cleanup
+- **GPU Diagnostics** — Built-in check to verify Docker + NVIDIA GPU are working
 
 ## Requirements
 
-- **Python 3.8+**
-- **Docker** (for OCRmyPDF and Nougat commands)
-  - Tesseract OCR engine (pulled automatically by OCRmyPDF)
-  - Nougat image for markdown extraction
+- Python 3.10+
+- Docker (for `ocrmypdf` and `nougatocr` commands)
 
 ## Installation
-
-### Quick Install
 
 ```bash
 pip install git+https://github.com/johnpaulguzman/jp_tools.git
 ```
 
-### From Source
+**From source:**
 
 ```bash
 git clone https://github.com/johnpaulguzman/jp_tools.git
@@ -43,240 +37,158 @@ cd jp_tools
 pip install .
 ```
 
-### Development Setup (with testing)
+**Development:**
 
 ```bash
 pip install -e ".[dev]"
-pytest  # Verify installation (should see 71 tests pass)
+pytest
 ```
 
-## Quick Start
+## Usage
 
-Show all available commands:
-
-```bash
+```
 jpt --help
+jpt --version
 ```
 
-### Common Usage Examples
-
-#### Overwrite PDF Annotation Blend Modes
-
-Make annotations use "Darken" blend mode for better visibility:
+### Overwrite PDF Annotation Blend Modes
 
 ```bash
 jpt obm document.pdf Darken
-```
-
-Watch a file and auto-update on save:
-
-```bash
-jpt obm document.pdf Normal --watch
+jpt obm document.pdf Normal --watch   # auto-reapply on each save
 ```
 
 Supported modes: Normal, Lighten, Darken, ColorDodge, ColorBurn, Overlay, SoftLight, HardLight, Multiply, Screen, Add, etc.
 
-#### Search Files with Regex
-
-Search all files:
+### Search Files with Regex
 
 ```bash
 jpt search "." "[Rr]eali[sz]ed niche"
+jpt search ".*\.pdf$" "TODO:"
+jpt search "^./notes/.*\.txt$" "completed"
 ```
 
-The search command streams results as they're found, supporting full regex patterns.
+Results stream in real-time and include page/line numbers and highlighted matches. Searches both page text (`P.n`) and annotations (`A.n`) in PDFs, and individual lines (`L.n`) in text files.
 
-#### OCR with OCRmyPDF (Docker)
-
-Create an OCR'd PDF with default accuracy settings:
+### OCRmyPDF (Docker)
 
 ```bash
 jpt ocrmypdf scanned_document.pdf
 # Output: scanned_document-ocr.pdf
 ```
 
-jp_tools defaults emphasize accuracy:
-
-- ✓ Force OCR even if text exists
-- ✓ Auto-rotate and deskew pages
-- ✓ Clean up artifacts
-- ✓ 10-minute tesseract timeout
-
-Pass additional flags while keeping defaults:
+Default settings emphasize accuracy: force-OCR, auto-rotate, deskew, clean, 10-minute tesseract timeout.
 
 ```bash
-jpt ocrmypdf file.pdf --tesseract-timeout 300 --optimize 3
+jpt ocrmypdf file.pdf --tesseract-timeout 300     # pass extra flags
+jpt ocrmypdf file.pdf --no-defaults --language deu # bypass defaults entirely
 ```
 
-Use only custom flags:
+### Nougat OCR (Markdown Extraction)
 
 ```bash
-jpt ocrmypdf file.pdf --no-defaults --language deu+eng
+jpt nougatocr up                              # start GPU container
+jpt nougatocr md research_paper.pdf           # → research_paper.md
+jpt nougatocr md paper.pdf --pages 1-10       # page range
+jpt nougatocr down                            # free GPU memory
 ```
 
-#### Nougat OCR (Markdown Extraction)
-
-Start the Nougat service:
-
-```bash
-jpt nougatocr up
-```
-
-Convert PDF to structured markdown:
-
-```bash
-jpt nougatocr md research_paper.pdf
-# Output: research_paper.md
-```
-
-Convert page range:
-
-```bash
-jpt nougatocr md paper.pdf --pages 1-10
-```
-
-Stop service to free GPU memory:
-
-```bash
-jpt nougatocr down
-```
-
-#### PyMuOCR (Lightweight, No Docker)
-
-Initialize backend:
+### PyMuOCR (No Docker)
 
 ```bash
 jpt pymuocr up
+jpt pymuocr md document.pdf                   # → document.md
+jpt pymuocr down
 ```
 
-Convert to markdown:
+### Verify Docker GPU Setup
 
 ```bash
-jpt pymuocr md document.pdf
+jpt check-gpu
 ```
 
-## Architecture
+Runs three checks and prints pass/fail output:
 
-jp_tools follows a **ports and adapters** pattern:
+1. Docker CLI is on PATH
+2. Docker daemon is running
+3. `nvidia-smi` runs inside the Nougat container with `--gpus all`
+
+Reuses `falcomaster3000/nougat:latest` — no extra image pull needed. Exits with code 1 if any check fails, making it usable in scripts.
+
+Example output (all passing):
 
 ```
-┌─────────────────────────────────────┐
-│         CLI Layer                   │
-│    (Command routing & parsing)      │
-└──────────────┬──────────────────────┘
-               │
-┌──────────────▼──────────────────────┐
-│       Adapter Layer                 │
-│  (Nougat, OCRmyPDF, PyMuOCR)        │
-└──────────────┬──────────────────────┘
-               │
-┌──────────────▼──────────────────────┐
-│         Core Layer                  │
-│  (Port interfaces & services)       │
-└──────────────┬──────────────────────┘
-               │
-┌──────────────▼──────────────────────┐
-│      Infrastructure Layer           │
-│  (Docker, logging, filesystems)     │
-└─────────────────────────────────────┘
-```
+Docker + NVIDIA GPU Check
+=============================================
+  ✓  Docker CLI available
+     Docker version 24.0.5
+  ✓  Docker daemon running
+     Server Version: 24.0.5
 
-- **Ports**: Abstract interfaces (e.g., `PDFOCRPort`, `SearchPort`)
-- **Adapters**: Concrete implementations (Docker-based, file-based, etc.)
-- **Services**: Business logic implementations
-- **Docker Client**: Centralized subprocess and container management
+  Running: docker run --rm --gpus all falcomaster3000/nougat:latest nvidia-smi
+  (pulls the image on first run if not already cached)
+
+  ✓  GPU accessible inside container
+     +-----------------------------------------------------------------------------+
+     | NVIDIA-SMI 535.86.10    Driver Version: 535.86.10    CUDA Version: 12.2     |
+     ...
+
+=============================================
+  ✓  All checks passed — Docker GPU is working.
+```
 
 ## CLI Reference
 
 ```
-jpt --help                          Show all commands
-jpt obm <file> [mode] [--watch]     Overwrite annotation blendmode
-jpt search <file-regex> <pattern>   Search files by pattern
-jpt ocrmypdf <file> [--no-defaults] Run OCRmyPDF via Docker
-jpt nougatocr {up,down,md}          Nougat OCR operations
-jpt pymuocr {up,down,md}            PyMuOCR operations
+jpt [--verbose] [--version] <command>
+
+Commands:
+  obm <file> [mode] [--watch]     Overwrite annotation blend mode
+  search <file-regex> <pattern>   Search files by regex
+  ocrmypdf <file> [--no-defaults] Run OCRmyPDF via Docker
+  nougatocr {up,down,md}          Nougat OCR operations
+  pymuocr {up,down,md}            PyMuOCR operations
+  check-gpu                       Verify Docker + NVIDIA GPU
+
+Options:
+  -v, --verbose                   Enable debug logging
+  --version                       Show version and exit
 ```
+
+## Architecture
+
+jp_tools uses a **ports and adapters** pattern separating business logic from infrastructure:
+
+- **Ports** (`core/ports.py`) — Abstract interfaces (`PDFOCRPort`, `PDFScannerPort`, etc.)
+- **Adapters** (`adapters/`) — Concrete implementations (Docker-based, file-based)
+- **Services** (`core/`) — Thin orchestration layer
+- **Infrastructure** (`infra/`) — Docker subprocess management and logging
 
 ## Testing
 
-Run all tests with coverage report:
-
 ```bash
-pytest
+pytest                                     # run all tests (90% coverage enforced)
+pytest --cov=jp_tools --cov-report=html    # generate HTML coverage report
 ```
-
-View coverage details:
-
-```bash
-pytest --cov=jp_tools --cov-report=html
-# Open htmlcov/index.html in browser
-```
-
-jp_tools enforces 90% code coverage minimum.
 
 ## Development
 
-The project uses:
-
-- **pytest** for testing
-- **pytest-cov** for coverage
-- **black** for formatting (line length 100)
-
-Format your code:
-
-```bash
-pip install -e ".[dev]"
-black src/jp_tools tests
-```
-
-Run pre-commit checks:
-
-```bash
-pytest && black --check src/jp_tools tests
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, standards, and PR process.
 
 ## Troubleshooting
 
-### Docker Commands Fail
+**Docker commands fail** — Verify Docker is running: `docker ps`
 
-Verify Docker is running:
+**OCRmyPDF timeout** — Increase timeout: `jpt ocrmypdf document.pdf --tesseract-timeout 900`
 
-```bash
-docker --version
-docker ps
-```
-
-### OCRmyPDF Timeout
-
-Increase tesseract timeout for complex documents:
-
-```bash
-jpt ocrmypdf document.pdf --tesseract-timeout 900
-```
-
-### Nougat GPU Not Working
-
-Ensure nvidia-docker is configured:
-
-```bash
-docker run --rm --gpus all nvidia/cuda:11.8.0-base-ubuntu22.04 nvidia-smi
-```
-
-## Contributing
-
-Contributions welcome! Please:
-
-1. ✅ Run tests: `pytest`
-2. ✅ Maintain coverage ≥ 90%
-3. ✅ Format with black
-4. ✅ Add tests for new features
+**Nougat GPU not working** — Run `jpt check-gpu` for a step-by-step diagnostic.
 
 ## License
 
-MIT License - See [LICENSE](LICENSE) file
+MIT — see [LICENSE](LICENSE)
 
 ## Related Projects
 
-- [OCRmyPDF](https://ocrmypdf.readthedocs.io/) - PDF OCR engine
-- [Nougat](https://github.com/facebookresearch/nougat) - Academic PDF to markdown
-- [PyMuPDF](https://pymupdf.readthedocs.io/) - PDF toolkit
+- [OCRmyPDF](https://ocrmypdf.readthedocs.io/)
+- [Nougat](https://github.com/facebookresearch/nougat)
+- [PyMuPDF](https://pymupdf.readthedocs.io/)

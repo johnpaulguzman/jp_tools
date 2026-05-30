@@ -1,146 +1,114 @@
 # Contributing to jp_tools
 
-Thank you for your interest in contributing! We welcome bug reports, feature requests, and pull requests.
+Contributions are welcome — bug reports, feature requests, and pull requests alike.
 
-## Getting Started
-
-### Development Installation
+## Development Setup
 
 ```bash
 git clone https://github.com/johnpaulguzman/jp_tools.git
 cd jp_tools
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -e ".[dev]"
+cp .git-hooks/pre-commit .git/hooks/pre-commit  # install black pre-commit hook
+jpt --help                      # verify installation
+pytest                          # run tests
 ```
-
-### Run Tests
-
-All tests must pass before submitting a PR:
-
-```bash
-pytest
-```
-
-This runs 71 tests and enforces 90% code coverage.
 
 ## Code Standards
 
-### Style Guide
-
-- **Formatter**: [black](https://github.com/psf/black) with line length 100
-- **Linter**: [pylint](https://www.pylint.org/) (optional but recommended)
-- **Type Hints**: Strongly encouraged for public APIs
-
-Format your code before committing:
+- **Formatter**: [black](https://github.com/psf/black) with 100-character line length
+- **Type hints**: required on public APIs
+- **Comments**: only when the *why* is non-obvious — not to describe what the code does
 
 ```bash
-black src/jp_tools tests
+black src/jp_tools tests         # format
+black --check src/jp_tools tests # check without changes
 ```
 
-### Testing Requirements
+## Testing Requirements
 
+- Minimum 90% code coverage (enforced by pytest)
 - Add tests for all new features
-- Maintain minimum 90% code coverage
-- Run tests locally: `pytest`
-- Check coverage: `pytest --cov=jp_tools --cov-report=html`
+- Use `monkeypatch` for dependency injection in tests; `pytest-mock` for call verification
 
-### Commit Messages
+```bash
+pytest                               # all tests + coverage check
+pytest tests/adapters/test_docker_client.py -v   # single file
+pytest --cov=jp_tools --cov-report=html          # HTML coverage report
+```
 
-Use clear, descriptive commit messages:
+## Commit Messages
+
+Use conventional commits:
 
 ```
 feat: add support for custom OCRmyPDF arguments
-fix: handle Docker TimeoutError gracefully
-docs: update README with Nougat examples
+fix: handle Docker timeout gracefully
+docs: update README examples
 refactor: extract log-streaming helper
 test: add edge case for stdin EOF
 ```
 
-## Submission Process
+## Pull Request Process
 
-1. **Fork** the repository
-2. **Create a feature branch**: `git checkout -b feat/my-feature`
-3. **Make changes** and test locally: `pytest`
-4. **Commit** with clear messages
-5. **Push** to your fork
-6. **Create a Pull Request** with:
-   - Clear description of changes
-   - Reference to any related issues
-   - Evidence that tests pass (copy-paste of `pytest -q` output)
+1. Create a feature branch: `git checkout -b feat/my-feature`
+2. Implement changes and add/update tests
+3. Run `pytest && black --check src tests` — both must pass
+4. Push and open a PR with a clear description of what changed and why
+
+**Checklist before submitting:**
+
+- [ ] Tests pass locally
+- [ ] Coverage ≥ 90%
+- [ ] Code formatted with black
+- [ ] No breaking changes (or clearly documented)
 
 ## Bug Reports
 
-When reporting bugs, include:
-
-- Python version: `python --version`
-- Your command and output
-- Full error traceback
-- System OS (Windows/macOS/Linux)
+Include:
+- Python version (`python --version`)
+- OS
+- Exact command and full error traceback
 - Whether Docker is running (for OCR commands)
-
-## Feature Requests
-
-For feature requests, consider:
-
-- Will this benefit many users?
-- Is there a workaround?
-- How would this integrate with existing features?
-- Are there design implications?
 
 ## Project Structure
 
-Understanding the codebase:
-
 ```
 src/jp_tools/
-├── cli.py                    # Command routing
-├── jp_tools.py               # Main orchestration
-├── adapters/                 # Docker/API implementations
-│   ├── ocrmypdf_*           # OCRmyPDF adapter
-│   ├── nougat_*             # Nougat OCR adapter
-│   └── pymuocr_*            # PyMuOCR adapter
-├── core/                     # Business logic
-│   ├── ports.py             # Abstract interfaces
-│   ├── ocrmypdf_service.py  # OCRmyPDF orchestration
-│   └── pdfocr_service.py    # PDF OCR service
-└── infra/                    # Low-level utilities
-    └── docker_client.py     # Docker subprocess management
+├── cli.py              # CLI argument parsing and routing
+├── jp_tools.py         # Dependency wiring
+├── adapters/           # Concrete port implementations
+├── core/               # Business logic and port interfaces
+└── infra/              # Docker client, logging
+tests/
+├── adapters/
+├── core/
+└── test_cli.py
 ```
-
-### Key Classes
-
-- **DockerClient** - `infra/docker_client.py` - Centralized Docker subprocess management
-- **PDFOCRPort** - `core/ports.py` - Abstract OCR interface
-- **NougatPDFOCRAdapter** - `adapters/nougat_pdfocr_adapter.py` - Nougat implementation
-- **OCRmyPDFAdapter** - `adapters/ocrmypdf_docker_adapter.py` - OCRmyPDF implementation
 
 ## Areas for Contribution
 
-### High Priority
+**High priority:**
+- macOS GPU acceleration for Nougat
+- Configuration file support (`.jp_toolsrc`)
+- Batch processing for multiple PDFs
 
-- [ ] Windows pathlib compatibility improvements
-- [ ] macOS GPU acceleration for Nougat
-- [ ] Progress indicators for long-running OCR
-- [ ] Configuration file support (.jp_toolsrc)
+**Medium priority:**
+- More comprehensive search filters
+- Performance benchmarks
 
-### Medium Priority
+**Low priority:**
+- Additional OCR backends (EasyOCR, etc.)
 
-- [ ] Additional blend modes documentation
-- [ ] Performance benchmarks and optimization
-- [ ] More comprehensive search filters
-- [ ] Batch processing for multiple PDFs
+## Releasing
 
-### Low Priority
-
-- [ ] Additional OCR backends (EasyOCR, etc.)
-- [ ] Web API wrapper
-- [ ] GUI application
+```bash
+# Update version in pyproject.toml and CHANGELOG.md, then:
+git tag v0.2.0
+git push --tags
+```
 
 ## Questions?
 
-Feel free to:
-
-- Open an issue for discussion
-- Check existing issues for similar questions
-- Add labels: `question`, `discussion`, `help-wanted`
-
-Thank you for contributing! 🙏
+Open an issue or email guzmanjps@gmail.com.

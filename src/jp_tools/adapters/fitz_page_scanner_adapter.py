@@ -16,7 +16,7 @@ class FitzPageScannerAdapter(PDFScannerPort):
             for page in doc.pages():
                 annots = page.annots() or []
                 for annot in annots:
-                    yield page.number + 1, annot.info["content"]
+                    yield page.number + 1, annot.info.get("content", "")
 
     def iter_text(self, input_file: str) -> Generator[Tuple[int, str], None, None]:
         with self._open_pdf(input_file) as doc:
